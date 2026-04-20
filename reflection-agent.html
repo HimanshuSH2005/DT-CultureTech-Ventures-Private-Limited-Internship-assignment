@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Reflection Tree</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #fafaf8;
+    --surface: #ffffff;
+    --border: rgba(0,0,0,0.1);
+    --text: #1a1a18;
+    --muted: #6b6b67;
+    --accent: #3b3b39;
+    --highlight: #f0efe8;
+    --green: #1d9e75;
+    --green-bg: #e1f5ee;
+    --amber: #ba7517;
+    --amber-bg: #faeeda;
+    --purple: #534ab7;
+    --purple-bg: #eeedfe;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18;
+      --surface: #242422;
+      --border: rgba(255,255,255,0.1);
+      --text: #e8e8e4;
+      --muted: #9a9a94;
+      --accent: #c8c8c2;
+      --highlight: #2c2c2a;
+      --green: #5dcaa5;
+      --green-bg: #04342c;
+      --amber: #ef9f27;
+      --amber-bg: #412402;
+      --purple: #afa9ec;
+      --purple-bg: #26215c;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2rem 1rem 4rem;
+  }
+
+  #app {
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 0.5px solid var(--border);
+  }
+
+  .header-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .axis-indicator {
+    display: flex;
+    gap: 6px;
+  }
+
+  .axis-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background 0.4s;
+  }
+  .axis-dot.active { background: var(--green); }
+  .axis-dot.done { background: var(--accent); }
+
+  .card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.75rem;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .node-type-badge {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 20px;
+    margin-bottom: 1.25rem;
+    display: inline-block;
+  }
+  .badge-question { background: var(--purple-bg); color: var(--purple); }
+  .badge-reflection { background: var(--green-bg); color: var(--green); }
+  .badge-bridge { background: var(--highlight); color: var(--muted); }
+  .badge-summary { background: var(--amber-bg); color: var(--amber); }
+  .badge-start { background: var(--highlight); color: var(--muted); }
+  .badge-end { background: var(--highlight); color: var(--muted); }
+
+  .node-text {
+    font-size: 17px;
+    line-height: 1.65;
+    color: var(--text);
+    margin-bottom: 1.5rem;
+    white-space: pre-wrap;
+  }
+
+  .options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .option-btn {
+    text-align: left;
+    padding: 14px 16px;
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    font-family: inherit;
+  }
+  .option-btn:hover {
+    background: var(--highlight);
+    border-color: var(--accent);
+  }
+  .option-btn:active { transform: scale(0.99); }
+  .option-btn.selected {
+    background: var(--green-bg);
+    border-color: var(--green);
+    color: var(--green);
+    font-weight: 500;
+  }
+
+  .continue-btn {
+    margin-top: 1.25rem;
+    width: 100%;
+    padding: 14px;
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .continue-btn:hover { opacity: 0.88; }
+  .continue-btn:active { transform: scale(0.99); }
+
+  .summary-block {
+    background: var(--highlight);
+    border-radius: var(--radius-sm);
+    padding: 1.25rem;
+    margin-top: 1rem;
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--text);
+    white-space: pre-wrap;
+  }
+
+  .path-trail {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 0.5px solid var(--border);
+  }
+  .path-trail-label {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+  }
+  .path-item {
+    display: flex;
+    gap: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .path-item-q { color: var(--text); font-weight: 500; flex-shrink: 0; }
+
+  .end-restart {
+    margin-top: 1.25rem;
+    text-align: center;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .end-restart button {
+    background: none;
+    border: none;
+    color: var(--purple);
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+    text-decoration: underline;
+  }
+  .end-restart button:hover { opacity: 0.75; }
+
+  .progress-bar {
+    height: 2px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--green);
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <span class="header-title">Daily Reflection</span>
+    <div class="axis-indicator">
+      <div class="axis-dot" id="dot-0" title="Axis 1: Locus"></div>
+      <div class="axis-dot" id="dot-1" title="Axis 2: Orientation"></div>
+      <div class="axis-dot" id="dot-2" title="Axis 3: Radius"></div>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+  <div id="node-container"></div>
+</div>
+
+<script>
+const TREE = {
+  "START": { id:"START", type:"start", text:"Good evening.\n\nBefore you close the day — give it two minutes. Not to judge it. Just to see it clearly.", options:[], next:"A1_OPEN", signal:null },
+  "A1_OPEN": { id:"A1_OPEN", type:"question", text:"In one word — how would you describe today?", options:["Productive","Tough","Mixed","Frustrating"], next:"A1_D1", signal:null, axis:1 },
+  "A1_D1": { id:"A1_D1", type:"decision", routing:[ {match:["Productive","Mixed"], target:"A1_Q_AGENCY_HIGH"}, {match:["Tough","Frustrating"], target:"A1_Q_AGENCY_LOW"} ], basedOn:"A1_OPEN" },
+  "A1_Q_AGENCY_HIGH": { id:"A1_Q_AGENCY_HIGH", type:"question", text:"You said \"{A1_OPEN}\". When something worked out today, what do you think made it happen?", options:["I had prepared well for it","I adapted when things shifted","Honestly, the timing was good","The team came through for me"], next:"A1_D2_HIGH", signal:null, axis:1 },
+  "A1_D2_HIGH": { id:"A1_D2_HIGH", type:"decision", routing:[ {match:["I had prepared well for it","I adapted when things shifted"], target:"A1_R_INTERNAL"}, {match:["Honestly, the timing was good","The team came through for me"], target:"A1_R_MIXED"} ], basedOn:"A1_Q_AGENCY_HIGH" },
+  "A1_Q_AGENCY_LOW": { id:"A1_Q_AGENCY_LOW", type:"question", text:"You said \"{A1_OPEN}\". When things didn't go as planned, what was your first instinct?", options:["I looked for what I could still control","I waited to see if things sorted themselves out","I felt stuck — I wasn't sure what to do","I pushed through alone, even when it wasn't working"], next:"A1_D2_LOW", signal:null, axis:1 },
+  "A1_D2_LOW": { id:"A1_D2_LOW", type:"decision", routing:[ {match:["I looked for what I could still control"], target:"A1_R_INTERNAL"}, {match:["I waited to see if things sorted themselves out","I felt stuck — I wasn't sure what to do","I pushed through alone, even when it wasn't working"], target:"A1_R_EXTERNAL"} ], basedOn:"A1_Q_AGENCY_LOW" },
+  "A1_R_INTERNAL": { id:"A1_R_INTERNAL", type:"reflection", text:"You see your hand in today — not as self-congratulation, but as ownership. That's what agency looks like in practice. It's not that everything went right. It's that you stayed in the driver's seat.", options:[], next:"A1_Q_FOLLOWUP_INT", signal:"axis1:internal", axis:1 },
+  "A1_R_EXTERNAL": { id:"A1_R_EXTERNAL", type:"reflection", text:"Difficult days pull our attention toward what others did, what circumstances did, what luck failed to deliver. That's natural — and sometimes accurate.\n\nBut somewhere in there, you made at least one call. It may have been small. What was it?", options:[], next:"A1_Q_FOLLOWUP_EXT", signal:"axis1:external", axis:1 },
+  "A1_Q_FOLLOWUP_INT": { id:"A1_Q_FOLLOWUP_INT", type:"question", text:"Zooming in — when something was outside your control today, what did you do with it?", options:["I reframed the situation and found a path through","I let it go and focused on what I could affect","I accepted it but it still affected my mood","I probably let it take up more space than it deserved"], next:"A1_D3_INT", signal:null, axis:1 },
+  "A1_D3_INT": { id:"A1_D3_INT", type:"decision", routing:[ {match:["I reframed the situation and found a path through","I let it go and focused on what I could affect"], target:"A1_R_STRONG_INT"}, {match:["I accepted it but it still affected my mood","I probably let it take up more space than it deserved"], target:"A1_R_MIXED"} ], basedOn:"A1_Q_FOLLOWUP_INT" },
+  "A1_Q_FOLLOWUP_EXT": { id:"A1_Q_FOLLOWUP_EXT", type:"question", text:"Think about the hardest moment today. Was there any point where you had more choice than it felt like at the time?", options:["Yes — looking back, I could have responded differently","Maybe — but I genuinely couldn't see it in the moment","Not really — the constraints were real","I'm not sure — I haven't thought about it that way"], next:"A1_D4_EXT", signal:null, axis:1 },
+  "A1_D4_EXT": { id:"A1_D4_EXT", type:"decision", routing:[ {match:["Yes — looking back, I could have responded differently"], target:"A1_R_EMERGING_INT"}, {match:["Maybe — but I genuinely couldn't see it in the moment","Not really — the constraints were real","I'm not sure — I haven't thought about it that way"], target:"A1_R_STILL_EXT"} ], basedOn:"A1_Q_FOLLOWUP_EXT" },
+  "A1_R_STRONG_INT": { id:"A1_R_STRONG_INT", type:"reflection", text:"You not only noticed your agency — you used it. That's the gap most people never cross: from seeing a choice to actually making one. Take that into tomorrow.", options:[], next:"BRIDGE_1_2", signal:"axis1:internal", axis:1 },
+  "A1_R_MIXED": { id:"A1_R_MIXED", type:"reflection", text:"Today had both — moments where you owned it, and moments where the weight landed elsewhere. That's honest. The question isn't whether you were perfect. It's whether you stayed curious about your own part in things.", options:[], next:"BRIDGE_1_2", signal:"axis1:mixed", axis:1 },
+  "A1_R_EMERGING_INT": { id:"A1_R_EMERGING_INT", type:"reflection", text:"You found it — the retrospective view that reveals choice where it wasn't obvious in real time. That's not easy. It's the beginning of what growth mindset actually means: not optimism, but the habit of looking for your own leverage.", options:[], next:"BRIDGE_1_2", signal:"axis1:internal", axis:1 },
+  "A1_R_STILL_EXT": { id:"A1_R_STILL_EXT", type:"reflection", text:"Some days the constraints are genuinely real. Acknowledging that isn't giving up — it's being honest. What matters is that you're still asking the question. That habit of inquiry is its own kind of agency.", options:[], next:"BRIDGE_1_2", signal:"axis1:external", axis:1 },
+  "BRIDGE_1_2": { id:"BRIDGE_1_2", type:"bridge", text:"You've looked at how you handled today.\n\nNow let's look at what you gave.", options:[], next:"A2_OPEN", signal:null },
+  "A2_OPEN": { id:"A2_OPEN", type:"question", text:"Think of one interaction today — someone you worked with, helped, or even had friction with. What best describes it?", options:["I helped them with something I didn't have to","I did my part, nothing more, nothing less","I felt I wasn't getting the credit I'd earned","I was frustrated they weren't doing their share"], next:"A2_D1", signal:null, axis:2 },
+  "A2_D1": { id:"A2_D1", type:"decision", routing:[ {match:["I helped them with something I didn't have to","I did my part, nothing more, nothing less"], target:"A2_Q_CONTRIBUTION"}, {match:["I felt I wasn't getting the credit I'd earned","I was frustrated they weren't doing their share"], target:"A2_Q_ENTITLEMENT"} ], basedOn:"A2_OPEN" },
+  "A2_Q_CONTRIBUTION": { id:"A2_Q_CONTRIBUTION", type:"question", text:"Beyond your formal responsibilities today — what did you do that nobody asked you to?", options:["I taught or explained something to a colleague","I flagged a problem before it became urgent","I made something easier for someone else, quietly","Honestly, I stayed inside my lane today"], next:"A2_D2_CONT", signal:null, axis:2 },
+  "A2_D2_CONT": { id:"A2_D2_CONT", type:"decision", routing:[ {match:["I taught or explained something to a colleague","I flagged a problem before it became urgent","I made something easier for someone else, quietly"], target:"A2_R_HIGH_CONTRIB"}, {match:["Honestly, I stayed inside my lane today"], target:"A2_R_NEUTRAL"} ], basedOn:"A2_Q_CONTRIBUTION" },
+  "A2_Q_ENTITLEMENT": { id:"A2_Q_ENTITLEMENT", type:"question", text:"When you felt that frustration — what was the story underneath it?", options:["I genuinely worked hard and it went unnoticed","I hold myself to a high standard and others don't seem to","I expect fairness, and today didn't feel fair","I'm not sure — it just felt off"], next:"A2_D2_ENT", signal:null, axis:2 },
+  "A2_D2_ENT": { id:"A2_D2_ENT", type:"decision", routing:[ {match:["I genuinely worked hard and it went unnoticed"], target:"A2_R_LEGIT"}, {match:["I hold myself to a high standard and others don't seem to","I expect fairness, and today didn't feel fair","I'm not sure — it just felt off"], target:"A2_R_ENTITLEMENT"} ], basedOn:"A2_Q_ENTITLEMENT" },
+  "A2_R_HIGH_CONTRIB": { id:"A2_R_HIGH_CONTRIB", type:"reflection", text:"You gave something today that wasn't required. That's the difference between doing a job and building something.\n\nOrganizational culture is made of exactly these invisible moves — the flag raised early, the colleague who leaves less confused.", options:[], next:"BRIDGE_2_3", signal:"axis2:contribution", axis:2 },
+  "A2_R_NEUTRAL": { id:"A2_R_NEUTRAL", type:"reflection", text:"There's honesty in saying you stayed inside your lane. Not every day needs to be a peak.\n\nBut here's the question worth sitting with: was it intentional recovery — or did the day just pass without a moment to give?", options:[], next:"BRIDGE_2_3", signal:"axis2:neutral", axis:2 },
+  "A2_R_LEGIT": { id:"A2_R_LEGIT", type:"reflection", text:"Feeling unseen for real effort is a legitimate frustration. The question isn't whether it's fair — it often isn't.\n\nThe question is whether the frustration became the center of your day, or whether you kept giving anyway. Those two responses lead to very different places.", options:[], next:"BRIDGE_2_3", signal:"axis2:neutral", axis:2 },
+  "A2_R_ENTITLEMENT": { id:"A2_R_ENTITLEMENT", type:"reflection", text:"Expecting fairness, high standards from others, recognition for effort — these are normal feelings. They become a problem when they shift the frame from 'what did I give?' to 'what did I get?'\n\nThat shift is quiet and invisible to the person experiencing it. Just noticing it is already something.", options:[], next:"BRIDGE_2_3", signal:"axis2:entitlement", axis:2 },
+  "BRIDGE_2_3": { id:"BRIDGE_2_3", type:"bridge", text:"One more lens.\n\nWe've looked at how you handled things, and what you gave. Now — who else was in your day today?", options:[], next:"A3_OPEN", signal:null },
+  "A3_OPEN": { id:"A3_OPEN", type:"question", text:"When you think about today's most significant challenge — who was in the frame?", options:["Mostly me — it was my problem to wrestle with","Me and one other person — we were tangled up in it","My immediate team — it affected all of us","Someone who had it harder than I did today"], next:"A3_D1", signal:null, axis:3 },
+  "A3_D1": { id:"A3_D1", type:"decision", routing:[ {match:["Mostly me — it was my problem to wrestle with"], target:"A3_Q_SELF"}, {match:["Me and one other person — we were tangled up in it","My immediate team — it affected all of us"], target:"A3_Q_TEAM"}, {match:["Someone who had it harder than I did today"], target:"A3_Q_TRANSCEND"} ], basedOn:"A3_OPEN" },
+  "A3_Q_SELF": { id:"A3_Q_SELF", type:"question", text:"While you were working through that challenge — did you notice anyone around you who might have been having a hard time too?", options:["Yes — I noticed, and I checked in with them","Yes — I noticed, but I was too absorbed in my own situation","Not really — I was heads-down","No — it was genuinely quiet around me"], next:"A3_D2_SELF", signal:null, axis:3 },
+  "A3_D2_SELF": { id:"A3_D2_SELF", type:"decision", routing:[ {match:["Yes — I noticed, and I checked in with them"], target:"A3_R_EXPANDING"}, {match:["Yes — I noticed, but I was too absorbed in my own situation","Not really — I was heads-down"], target:"A3_R_SELF_AWARE"}, {match:["No — it was genuinely quiet around me"], target:"A3_R_NEUTRAL_RADIUS"} ], basedOn:"A3_Q_SELF" },
+  "A3_Q_TEAM": { id:"A3_Q_TEAM", type:"question", text:"When the challenge involved others — how did you think about their experience of it?", options:["I thought about what the situation cost them, not just me","I focused on my part, and assumed they were handling theirs","I found myself frustrated by how they were responding","I tried to take on more of the load to protect them"], next:"A3_D2_TEAM", signal:null, axis:3 },
+  "A3_D2_TEAM": { id:"A3_D2_TEAM", type:"decision", routing:[ {match:["I thought about what the situation cost them, not just me","I tried to take on more of the load to protect them"], target:"A3_R_ALTROCENTRIC"}, {match:["I focused on my part, and assumed they were handling theirs","I found myself frustrated by how they were responding"], target:"A3_R_MIXED_RADIUS"} ], basedOn:"A3_Q_TEAM" },
+  "A3_Q_TRANSCEND": { id:"A3_Q_TRANSCEND", type:"question", text:"You noticed someone else's difficulty. What did you do with that awareness?", options:["I reached out or offered help, even if small","I held it with me — it put my own day in perspective","I felt for them, but didn't act on it","I noted it and moved on — there wasn't space to engage"], next:"A3_D2_TRANS", signal:null, axis:3 },
+  "A3_D2_TRANS": { id:"A3_D2_TRANS", type:"decision", routing:[ {match:["I reached out or offered help, even if small","I held it with me — it put my own day in perspective"], target:"A3_R_TRANSCENDENT"}, {match:["I felt for them, but didn't act on it","I noted it and moved on — there wasn't space to engage"], target:"A3_R_EXPANDING"} ], basedOn:"A3_Q_TRANSCEND" },
+  "A3_R_TRANSCENDENT": { id:"A3_R_TRANSCENDENT", type:"reflection", text:"Maslow called this self-transcendence — the point where contributing to something beyond yourself becomes the most reliable source of meaning.\n\nYou touched that today. Not because you solved everything — but because someone else's reality was real to you.", options:[], next:"SUMMARY", signal:"axis3:altrocentric", axis:3 },
+  "A3_R_ALTROCENTRIC": { id:"A3_R_ALTROCENTRIC", type:"reflection", text:"You held the team's experience alongside your own today. That's not natural for everyone — it requires active perspective-taking.\n\nThe team you're part of is shaped by exactly this: people who don't disappear into their own problems when shared ones arise.", options:[], next:"SUMMARY", signal:"axis3:altrocentric", axis:3 },
+  "A3_R_EXPANDING": { id:"A3_R_EXPANDING", type:"reflection", text:"You noticed. That's the beginning.\n\nThe gap between noticing someone else's difficulty and doing something with that awareness is where most growth happens. You saw it today. What would it look like to act on it tomorrow?", options:[], next:"SUMMARY", signal:"axis3:expanding", axis:3 },
+  "A3_R_SELF_AWARE": { id:"A3_R_SELF_AWARE", type:"reflection", text:"You were absorbed — and you know it. That's already a kind of awareness.\n\nHard days pull the radius inward; that's human. The insight isn't to judge yourself for it. It's to notice what it costs: the narrower the lens, the more the day is just about surviving yourself.", options:[], next:"SUMMARY", signal:"axis3:self", axis:3 },
+  "A3_R_NEUTRAL_RADIUS": { id:"A3_R_NEUTRAL_RADIUS", type:"reflection", text:"Sometimes the day is genuinely solitary — not self-centeredness, just circumstance.\n\nTake that as a question to carry: who are the people in your work whose experience you haven't checked in on lately?", options:[], next:"SUMMARY", signal:"axis3:neutral", axis:3 },
+  "A3_R_MIXED_RADIUS": { id:"A3_R_MIXED_RADIUS", type:"reflection", text:"Focusing on your own part, expecting others to manage theirs — that's not wrong. But it can create invisible walls.\n\nWhen the frame is 'I did my part,' you stop noticing where the shared burden is falling unevenly. The question isn't fairness — it's connection.", options:[], next:"SUMMARY", signal:"axis3:self", axis:3 },
+  "SUMMARY": { id:"SUMMARY", type:"summary", text:"", options:[], next:"END", signal:null },
+  "END": { id:"END", type:"end", text:"See you tomorrow.", options:[], next:null, signal:null }
+};
+
+const SUMMARY_TEMPLATES = {
+  axis1: {
+    internal: "You stayed close to your own lever — seeing where you had a hand in what happened, not to take blame, but to stay in the game.",
+    external: "Today's weight sat with circumstance. The question to carry: where was the smallest choice you could have made?",
+    mixed: "You moved between ownership and circumstance today. Some of both is realistic. The growth is in shrinking the gap.",
+    default: "You reflected on your agency honestly."
+  },
+  axis2: {
+    contribution: "You gave something that wasn't required. That discretionary effort is the difference between employment and membership.",
+    entitlement: "The frustration of feeling unseen is real. Worth asking: does that frustration shape what you give tomorrow?",
+    neutral: "You did your work. Not every day is a peak contribution day — but it's worth asking what held you back from going one step further.",
+    default: "You examined what you gave today."
+  },
+  axis3: {
+    altrocentric: "You held more than yourself in the frame. That wider circle — teammates, users, colleagues — is where meaning compounds.",
+    expanding: "You're at the edge of widening your radius. The awareness is there. The next step is acting on it before the moment passes.",
+    self: "Today's lens was narrow — which is human, especially on hard days. The question for tomorrow: whose experience haven't you checked in on lately?",
+    neutral: "Your day was largely internal. Sometimes that's right. Sometimes it's a missed opportunity.",
+    default: "You looked at how your day affected others."
+  }
+};
+
+// State
+let state = {
+  answers: {},     // nodeId → answer string
+  signals: [],     // ["axis1:internal", ...]
+  path: [],        // [{question, answer}]
+  currentId: "START"
+};
+
+function getSignalValue(axis) {
+  const relevant = state.signals.filter(s => s.startsWith(axis + ":"));
+  if (relevant.length === 0) return "default";
+  const counts = {};
+  relevant.forEach(s => {
+    const v = s.split(":")[1];
+    counts[v] = (counts[v] || 0) + 1;
+  });
+  // dominant signal
+  return Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0];
+}
+
+function interpolate(text) {
+  return text.replace(/\{([^}]+)\}/g, (_, key) => state.answers[key] || "");
+}
+
+function buildSummaryText() {
+  const a1 = getSignalValue("axis1");
+  const a2 = getSignalValue("axis2");
+  const a3 = getSignalValue("axis3");
+  const opening = `Today you described your day as "${state.answers["A1_OPEN"] || "—"}".`;
+  const s1 = "\n\nOn agency: " + (SUMMARY_TEMPLATES.axis1[a1] || SUMMARY_TEMPLATES.axis1.default);
+  const s2 = "\n\nOn contribution: " + (SUMMARY_TEMPLATES.axis2[a2] || SUMMARY_TEMPLATES.axis2.default);
+  const s3 = "\n\nOn your radius of concern: " + (SUMMARY_TEMPLATES.axis3[a3] || SUMMARY_TEMPLATES.axis3.default);
+  let synthesis = "\n\n";
+  if (["internal","mixed"].includes(a1) && a2 === "contribution" && a3 === "altrocentric") {
+    synthesis += "You owned your day, gave beyond what was asked, and kept others in your field of vision. That's a full day.";
+  } else if (a1 === "external" && a2 === "entitlement" && a3 === "self") {
+    synthesis += "The toughest combination: feeling buffeted by circumstances, focused on what's owed, and looking mostly inward. These three reinforce each other. Any one of them is the place to start.";
+  } else if (["internal","mixed"].includes(a1) && a2 === "contribution") {
+    synthesis += "You had agency and gave — a solid foundation. The question is whether the same care extended to the people around you.";
+  } else if (a3 === "altrocentric") {
+    synthesis += "You stayed connected to others even while navigating your own challenges. That outward orientation is the most reliable source of meaning at work.";
+  } else {
+    synthesis += "Every day holds all three of these axes. Today gave you a read on where you stood. Tomorrow is a new calibration.";
+  }
+  return opening + s1 + s2 + s3 + synthesis;
+}
+
+function getCurrentAxisFromNode(nodeId) {
+  const n = TREE[nodeId];
+  if (!n) return null;
+  return n.axis || null;
+}
+
+function updateAxisDots(axis) {
+  for (let i = 1; i <= 3; i++) {
+    const dot = document.getElementById(`dot-${i-1}`);
+    if (!dot) continue;
+    if (i < axis) dot.className = "axis-dot done";
+    else if (i === axis) dot.className = "axis-dot active";
+    else dot.className = "axis-dot";
+  }
+}
+
+function updateProgress() {
+  // rough estimate: ~16 question/reflection nodes total
+  const total = 16;
+  const visited = state.path.length;
+  const pct = Math.min(100, Math.round((visited / total) * 100));
+  document.getElementById("progress").style.width = pct + "%";
+}
+
+function advance(nodeId) {
+  state.currentId = nodeId;
+  const node = TREE[nodeId];
+  if (!node) return;
+
+  if (node.axis) updateAxisDots(node.axis);
+  updateProgress();
+
+  // Decision nodes: route silently
+  if (node.type === "decision") {
+    const answer = state.answers[node.basedOn];
+    let target = null;
+    for (const route of node.routing) {
+      if (route.match.includes(answer)) { target = route.target; break; }
+    }
+    if (!target) target = node.routing[node.routing.length - 1].target;
+    advance(target);
+    return;
+  }
+
+  renderNode(node);
+}
+
+function renderNode(node) {
+  const container = document.getElementById("node-container");
+  let html = `<div class="card">`;
+
+  const badgeClass = `badge-${node.type}`;
+  const badgeLabels = { start:"Evening", question:"Reflect", reflection:"Insight", bridge:"", summary:"Summary", end:"" };
+  const label = badgeLabels[node.type] || node.type;
+  if (label) html += `<div class="node-type-badge ${badgeClass}">${label}</div>`;
+
+  if (node.type === "summary") {
+    const summaryText = buildSummaryText();
+    html += `<div class="node-type-badge badge-summary">Your Reflection</div>`;
+    html += `<div class="summary-block">${summaryText.replace(/\n/g,"<br>")}</div>`;
+    // Path trail
+    if (state.path.length > 0) {
+      html += `<div class="path-trail"><div class="path-trail-label">Your path through today</div>`;
+      state.path.forEach(p => {
+        html += `<div class="path-item"><span class="path-item-q">Q:</span><span>${p.question} → <em>${p.answer}</em></span></div>`;
+      });
+      html += `</div>`;
+    }
+    html += `<button class="continue-btn" onclick="advance('END')">Close the day →</button>`;
+    html += `</div>`;
+    container.innerHTML = html;
+    container.scrollIntoView({ behavior:"smooth" });
+    return;
+  }
+
+  const text = interpolate(node.text);
+  html += `<div class="node-text">${text.replace(/\n/g,"<br>")}</div>`;
+
+  if (node.type === "question") {
+    html += `<div class="options-list">`;
+    node.options.forEach((opt, i) => {
+      html += `<button class="option-btn" onclick="selectOption('${node.id}','${opt.replace(/'/g,"\\'")}',this)">${opt}</button>`;
+    });
+    html += `</div>`;
+  } else if (node.type === "start" || node.type === "bridge" || node.type === "reflection") {
+    const btnText = node.type === "start" ? "Begin →" : node.type === "bridge" ? "Continue →" : "I've read this →";
+    html += `<button class="continue-btn" onclick="advance('${node.next}')">${btnText}</button>`;
+  } else if (node.type === "end") {
+    html += `<div class="end-restart">Want to start over? <button onclick="restart()">Begin a new session</button></div>`;
+  }
+
+  html += `</div>`;
+  container.innerHTML = html;
+  container.scrollIntoView({ behavior:"smooth", block:"start" });
+}
+
+function selectOption(nodeId, answer, btn) {
+  document.querySelectorAll(".option-btn").forEach(b => b.classList.remove("selected"));
+  btn.classList.add("selected");
+
+  const node = TREE[nodeId];
+  state.answers[nodeId] = answer;
+
+  if (node.signal) state.signals.push(node.signal);
+
+  // Record for path trail
+  state.path.push({ question: node.text.replace(/\{[^}]+\}/g, s => state.answers[s.slice(1,-1)] || "").slice(0,60) + "...", answer });
+
+  // Brief delay so selection feedback is visible
+  setTimeout(() => advance(node.next), 280);
+}
+
+function restart() {
+  state = { answers:{}, signals:[], path:[], currentId:"START" };
+  [0,1,2].forEach(i => { document.getElementById(`dot-${i}`).className = "axis-dot"; });
+  document.getElementById("progress").style.width = "0%";
+  advance("START");
+}
+
+// Boot
+advance("START");
+</script>
+</body>
+</html>
